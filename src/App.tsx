@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  ArrowUpRight, Bookmark, Check, ChevronDown, Compass, HeartHandshake, ImagePlus,
+  ArrowUpRight, ArrowLeft, Bookmark, Check, ChevronDown, Compass, HeartHandshake, ImagePlus,
   LogIn, LogOut, MessageCircle, Plus, Search, Send, Shield, Sparkles, UserRound,
-  X, Globe2, Lock, MoreHorizontal, Share2, Menu
+  X, Globe2, Lock, MoreHorizontal, Share2, Menu, Users, FileText, MessageSquare, Flag, RefreshCw
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -227,6 +227,8 @@ export default function App() {
 
   async function signOut() { await supabase.auth.signOut(); setMobileMenu(false); setActiveMomentMenu(null) }
 
+  if (window.location.pathname === '/admin') return <AdminDashboard session={session} sessionReady={sessionReady} onBack={()=>{window.location.href='/'}} />
+
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#" aria-label="Life Moments home"><span className="brand-mark"><Sparkles size={19}/></span><span>life<span className="brand-light">moments</span></span></a>
@@ -235,7 +237,7 @@ export default function App() {
         {session ? <><button className="quiet-button desktop-only" onClick={()=>setComposeOpen(true)}><Plus size={17}/> Share a moment</button><button className="avatar-button" onClick={()=>setMobileMenu(!mobileMenu)}>{profile?.avatar_url ? <img src={profile.avatar_url}/> : initials(profile?.display_name || session.user.email || 'M')}</button></> :
           <><button className="text-button desktop-only" onClick={()=>{setAuthMode('signin');setAuthOpen(true)}}>Log in</button><button className="primary-button small" onClick={()=>{setAuthMode('signup');setAuthOpen(true)}}>Join the community <ArrowUpRight size={15}/></button></>}
       </div>
-      {mobileMenu && <div className="profile-menu"><div className="menu-person"><b>{profile?.display_name}</b><span>{session?.user?.email}</span></div><button onClick={()=>{setComposeOpen(true);setMobileMenu(false)}}><Plus size={16}/> Share a moment</button><button onClick={signOut}><LogOut size={16}/> Log out</button></div>}
+      {mobileMenu && <div className="profile-menu"><div className="menu-person"><b>{profile?.display_name}</b><span>{session?.user?.email}</span></div>{session?.user?.app_metadata?.role==='admin'&&<a className="admin-menu-link" href="/admin"><Shield size={16}/> Admin dashboard</a>}<button onClick={()=>{setComposeOpen(true);setMobileMenu(false)}}><Plus size={16}/> Share a moment</button><button onClick={signOut}><LogOut size={16}/> Log out</button></div>}
     </header>
 
     <main className="layout">
@@ -278,6 +280,72 @@ export default function App() {
 
     {commentsFor && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentsFor(null)}}><section className="modal comments-modal"><button className="modal-close" onClick={()=>setCommentsFor(null)}><X/></button><span className="eyebrow">A LITTLE KINDNESS</span><h2>Be there for them.</h2><p className="modal-sub">Sometimes being heard makes all the difference.</p><div className="comments-list">{comments.length===0?<div className="no-comments">No words of support yet. You could be the first.</div>:comments.map(c=><div className="comment" key={c.id}><span className="comment-avatar">{initials(c.profile?.display_name)}</span><div><b>{c.profile?.display_name||'Community member'} <small>{timeAgo(c.created_at)}</small></b><p>{c.body}</p></div></div>)}</div><form className="comment-form" onSubmit={sendComment}><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder={session?'Leave a kind word...':'Log in to leave a kind word'} maxLength={1000}/><button className="send-button" disabled={commentBusy||!commentDraft.trim()}><Send size={17}/></button></form>{!session&&<button className="inline-login" onClick={()=>{setCommentsFor(null);setAuthOpen(true)}}>Log in to join the conversation</button>}</section></div>}
   </div>
+}
+
+
+function AdminDashboard({session,sessionReady,onBack}:{session:any;sessionReady:boolean;onBack:()=>void}) {
+  const [stats,setStats] = useState<{members:number;moments:number;publicMoments:number;privateMoments:number;comments:number;reports:number;blocks:number;support:number}|null>(null)
+  const [days,setDays] = useState<{label:string;count:number}[]>([])
+  const [loading,setLoading] = useState(false)
+  const [error,setError] = useState('')
+  const isAdmin = session?.user?.app_metadata?.role === 'admin'
+
+  async function loadStats() {
+    if (!isAdmin) return
+    setLoading(true); setError('')
+    try {
+      const count = async (table:string, configure?:(q:any)=>any) => {
+        let q = supabase.from(table).select('id',{count:'exact',head:true})
+        if (configure) q = configure(q)
+        const {count,error} = await q
+        if (error) throw error
+        return count || 0
+      }
+      const [members,moments,publicMoments,privateMoments,comments,reports,blocks,support] = await Promise.all([
+        count('profiles'), count('moments'), count('moments',q=>q.eq('visibility','public')),
+        count('moments',q=>q.eq('visibility','private')), count('comments'),
+        count('reports'), count('blocks'), count('support_messages')
+      ])
+      setStats({members,moments,publicMoments,privateMoments,comments,reports,blocks,support})
+      const now = new Date()
+      const chartDays = await Promise.all(Array.from({length:7},async(_,i)=>{
+        const day = new Date(now); day.setDate(now.getDate()-(6-i)); day.setHours(0,0,0,0)
+        const next = new Date(day); next.setDate(day.getDate()+1)
+        const n = await count('moments',q=>q.gte('created_at',day.toISOString()).lt('created_at',next.toISOString()))
+        return {label:day.toLocaleDateString(undefined,{weekday:'short'}),count:n}
+      }))
+      setDays(chartDays)
+    } catch (e:any) { setError(e.message || 'Could not load dashboard statistics.') }
+    finally { setLoading(false) }
+  }
+
+  useEffect(()=>{ if(sessionReady && isAdmin) loadStats() },[sessionReady,isAdmin])
+
+  if (!sessionReady) return <main className="admin-page"><div className="admin-loading">Checking your account…</div></main>
+  if (!session?.user) return <main className="admin-page"><section className="admin-denied"><Shield size={30}/><h1>Admin sign-in required</h1><p>Please sign in with your authorized Google account, then open this page again.</p><button className="primary-button" onClick={onBack}>Back to Life Moments</button></section></main>
+  if (!isAdmin) return <main className="admin-page"><section className="admin-denied"><Shield size={30}/><h1>Access restricted</h1><p>This account does not have administrator permission.</p><button className="primary-button" onClick={onBack}>Back to Life Moments</button></section></main>
+
+  const cards = [
+    {label:'Registered members',value:stats?.members,icon:<Users size={19}/>},
+    {label:'All moments',value:stats?.moments,icon:<FileText size={19}/>},
+    {label:'Public moments',value:stats?.publicMoments,icon:<Globe2 size={19}/>},
+    {label:'Private moments',value:stats?.privateMoments,icon:<Lock size={19}/>},
+    {label:'Comments',value:stats?.comments,icon:<MessageSquare size={19}/>},
+    {label:'Reports',value:stats?.reports,icon:<Flag size={19}/>},
+    {label:'Blocks',value:stats?.blocks,icon:<Shield size={19}/>},
+    {label:'Support messages',value:stats?.support,icon:<MessageCircle size={19}/>}
+  ]
+  const maxDay = Math.max(1,...days.map(d=>d.count))
+  return <main className="admin-page">
+    <header className="admin-top"><a className="brand" href="/"><span className="brand-mark"><Sparkles size={19}/></span><span>life<span className="brand-light">moments</span></span></a><button className="admin-back" onClick={onBack}><ArrowLeft size={16}/> Back to app</button></header>
+    <section className="admin-content">
+      <div className="admin-heading"><div><span className="eyebrow">PRIVATE ADMIN AREA</span><h1>Dashboard</h1><p>Platform overview and community activity.</p></div><button className="admin-refresh" onClick={loadStats} disabled={loading}><RefreshCw size={15}/> {loading?'Refreshing…':'Refresh stats'}</button></div>
+      {error&&<div className="admin-error">{error}</div>}
+      <div className="admin-stat-grid">{cards.map(card=><article className="admin-stat" key={card.label}><span className="admin-stat-icon">{card.icon}</span><span className="admin-stat-label">{card.label}</span><strong>{card.value===undefined?'—':card.value.toLocaleString()}</strong></article>)}</div>
+      <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Moments activity</h2><p>New moments published over the last 7 days.</p></div><BarChart3 size={20}/></div><div className="admin-bars">{days.map(day=><div className="admin-bar-item" key={day.label}><strong>{day.count}</strong><div className="admin-bar-track"><span style={{height:(day.count/maxDay*100)+'%'}}/></div><small>{day.label}</small></div>)}</div></section>
+      <p className="admin-security-note"><Shield size={14}/> Administrator access is restricted to the authorized account. Statistics are read directly from Supabase.</p>
+    </section>
+  </main>
 }
 
 function MomentImage({path}:{path:string}) {
