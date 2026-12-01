@@ -1,0 +1,208 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import {
+  ArrowUpRight, Bookmark, Check, ChevronDown, Compass, HeartHandshake, ImagePlus,
+  LogIn, LogOut, MessageCircle, Plus, Search, Send, Shield, Sparkles, UserRound,
+  X, Globe2, Lock, MoreHorizontal, Share2, Menu
+} from 'lucide-react'
+import { supabase } from './lib/supabase'
+
+type Profile = { id: string; display_name: string; username: string | null; bio: string; avatar_url: string | null }
+type Moment = { id: string; author_id: string; body: string; topic: string; visibility: 'public'|'private'; media_path: string|null; created_at: string; profile?: Profile; commentCount?: number }
+type Comment = { id: string; body: string; author_id: string; created_at: string; profile?: Profile }
+
+const topics = ['All moments','New beginnings','Love & relationships','Family','Personal growth','Hard days','Small joys','Work & purpose','Health & healing','Travel & change']
+const initials = (name = 'M') => name.trim().split(/\s+/).slice(0,2).map(s => s[0]).join('').toUpperCase()
+const timeAgo = (value: string) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000))
+  if (seconds < 60) return 'just now'
+  if (seconds < 3600) return `${Math.floor(seconds/60)}m ago`
+  if (seconds < 86400) return `${Math.floor(seconds/3600)}h ago`
+  if (seconds < 604800) return `${Math.floor(seconds/86400)}d ago`
+  return new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric'})
+}
+
+export default function App() {
+  const [session, setSession] = useState<any>(null)
+  const [profile, setProfile] = useState<Profile|null>(null)
+  const [moments, setMoments] = useState<Moment[]>([])
+  const [activeTopic, setActiveTopic] = useState('All moments')
+  const [query, setQuery] = useState('')
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'signin'|'signup'>('signup')
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authName, setAuthName] = useState('')
+  const [authMessage, setAuthMessage] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [draftTopic, setDraftTopic] = useState('New beginnings')
+  const [visibility, setVisibility] = useState<'public'|'private'>('public')
+  const [media, setMedia] = useState<File|null>(null)
+  const [posting, setPosting] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [commentsFor, setCommentsFor] = useState<string|null>(null)
+  const [comments, setComments] = useState<Comment[]>([])
+  const [commentDraft, setCommentDraft] = useState('')
+  const [commentBusy, setCommentBusy] = useState(false)
+  const [mobileMenu, setMobileMenu] = useState(false)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({data}) => setSession(data.session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    return () => subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (session?.user) loadProfile(session.user.id)
+    else setProfile(null)
+  }, [session?.user?.id])
+
+  useEffect(() => { loadMoments() }, [session?.user?.id, activeTopic])
+
+  async function loadProfile(id: string) {
+    const { data } = await supabase.from('profiles').select('*').eq('id',id).maybeSingle()
+    if (data) setProfile(data as Profile)
+  }
+
+  async function loadMoments() {
+    let request = supabase.from('moments').select('*').eq('visibility','public').order('created_at',{ascending:false}).limit(60)
+    if (activeTopic !== 'All moments') request = request.eq('topic',activeTopic)
+    const { data, error } = await request
+    if (error) { setNotice(error.message); return }
+    const rows = (data || []) as Moment[]
+    const ids = [...new Set(rows.map(row => row.author_id))]
+    const { data: people } = ids.length ? await supabase.from('profiles').select('id,display_name,username,bio,avatar_url').in('id',ids) : {data:[]}
+    const map = new Map((people || []).map((p:any) => [p.id,p]))
+    setMoments(rows.map(row => ({...row,profile:map.get(row.author_id)})))
+  }
+
+  const visibleMoments = useMemo(() => moments.filter(m => !query || m.body.toLowerCase().includes(query.toLowerCase()) || m.topic.toLowerCase().includes(query.toLowerCase()) || m.profile?.display_name.toLowerCase().includes(query.toLowerCase())), [moments,query])
+
+  async function submitAuth(e: FormEvent) {
+    e.preventDefault(); setAuthBusy(true); setAuthMessage('')
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({email:authEmail,password:authPassword,options:{data:{display_name:authName.trim() || 'New member'}}})
+        if (error) throw error
+        if (!data.session) setAuthMessage('Check your email to confirm your account, then come back and sign in.')
+        else setAuthOpen(false)
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({email:authEmail,password:authPassword})
+        if (error) throw error
+        setAuthOpen(false)
+      }
+    } catch (err:any) { setAuthMessage(err.message || 'Something went wrong.') }
+    finally { setAuthBusy(false) }
+  }
+
+  async function publishMoment(e: FormEvent) {
+    e.preventDefault()
+    if (!session?.user || !draft.trim()) return
+    setPosting(true); setNotice('')
+    try {
+      let mediaPath: string|null = null
+      if (media) {
+        if (!media.type.startsWith('image/') || media.size > 5*1024*1024) throw new Error('Choose an image under 5 MB.')
+        const extension = media.name.split('.').pop()?.toLowerCase() || 'jpg'
+        mediaPath = `${session.user.id}/${crypto.randomUUID()}.${extension}`
+        const { error: uploadError } = await supabase.storage.from('moment-media').upload(mediaPath,media,{contentType:media.type,upsert:false})
+        if (uploadError) throw uploadError
+      }
+      const { error } = await supabase.from('moments').insert({author_id:session.user.id,body:draft.trim(),topic:draftTopic,visibility,media_path:mediaPath})
+      if (error) throw error
+      setDraft(''); setMedia(null); setComposeOpen(false); setVisibility('public')
+      setActiveTopic('All moments'); await loadMoments()
+      setNotice('Your moment is out in the world.')
+    } catch (err:any) { setNotice(err.message || 'Could not publish your moment.') }
+    finally { setPosting(false) }
+  }
+
+  async function openComments(momentId: string) {
+    setCommentsFor(momentId); setComments([])
+    const { data, error } = await supabase.from('comments').select('*').eq('moment_id',momentId).order('created_at',{ascending:true})
+    if (error) { setNotice(error.message); return }
+    const ids = [...new Set((data||[]).map((c:any)=>c.author_id))]
+    const { data: people } = ids.length ? await supabase.from('profiles').select('id,display_name,username,bio,avatar_url').in('id',ids) : {data:[]}
+    const map = new Map((people||[]).map((p:any)=>[p.id,p]))
+    setComments((data||[]).map((c:any)=>({...c,profile:map.get(c.author_id)})))
+  }
+
+  async function sendComment(e: FormEvent) {
+    e.preventDefault()
+    if (!session?.user) { setAuthOpen(true); return }
+    if (!commentsFor || !commentDraft.trim()) return
+    setCommentBusy(true)
+    const { error } = await supabase.from('comments').insert({moment_id:commentsFor,author_id:session.user.id,body:commentDraft.trim()})
+    if (error) setNotice(error.message)
+    else { setCommentDraft(''); await openComments(commentsFor) }
+    setCommentBusy(false)
+  }
+
+  async function shareMoment(moment: Moment) {
+    const url = `${location.origin}/?moment=${moment.id}`
+    try {
+      if (navigator.share) await navigator.share({title:'A moment on Life Moments',text:moment.body.slice(0,120),url})
+      else { await navigator.clipboard.writeText(url); setNotice('Moment link copied.') }
+    } catch { /* share sheet dismissed */ }
+  }
+
+  async function signOut() { await supabase.auth.signOut(); setMobileMenu(false) }
+
+  return <div className="app-shell">
+    <header className="topbar">
+      <a className="brand" href="#" aria-label="Life Moments home"><span className="brand-mark"><Sparkles size={19}/></span><span>life<span className="brand-light">moments</span></span></a>
+      <div className="top-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a moment, a feeling, a story..." /></div>
+      <div className="top-actions">
+        {session ? <><button className="quiet-button desktop-only" onClick={()=>setComposeOpen(true)}><Plus size={17}/> Share a moment</button><button className="avatar-button" onClick={()=>setMobileMenu(!mobileMenu)}>{profile?.avatar_url ? <img src={profile.avatar_url}/> : initials(profile?.display_name || session.user.email || 'M')}</button></> :
+          <><button className="text-button desktop-only" onClick={()=>{setAuthMode('signin');setAuthOpen(true)}}>Log in</button><button className="primary-button small" onClick={()=>{setAuthMode('signup');setAuthOpen(true)}}>Join the community <ArrowUpRight size={15}/></button></>}
+      </div>
+      {mobileMenu && <div className="profile-menu"><div className="menu-person"><b>{profile?.display_name}</b><span>{session?.user?.email}</span></div><button onClick={()=>{setComposeOpen(true);setMobileMenu(false)}}><Plus size={16}/> Share a moment</button><button onClick={signOut}><LogOut size={16}/> Log out</button></div>}
+    </header>
+
+    <main className="layout">
+      <aside className="left-rail">
+        <div className="rail-intro"><span className="eyebrow">A SPACE TO BE HUMAN</span><h1>Every moment<br/><em>matters.</em></h1><p>Life isn't a highlight reel. It's all the little moments in between.</p></div>
+        <div className="rail-nav"><span className="rail-label">EXPLORE</span><button className={activeTopic==='All moments'?'active':''} onClick={()=>setActiveTopic('All moments')}><Compass size={18}/> All moments</button>{topics.slice(1).map(topic=><button key={topic} className={activeTopic===topic?'active':''} onClick={()=>setActiveTopic(topic)}><span className="topic-dot"/> {topic}</button>)}</div>
+        <div className="rail-note"><HeartHandshake size={20}/><p><b>No likes. No followers.</b><br/>Just real people, real stories, and a little more understanding.</p></div>
+        <div className="rail-foot">Made for the moments that make us, us. <span>© 2026 Life Moments</span></div>
+      </aside>
+
+      <section className="feed-column">
+        <div className="feed-heading"><div><span className="eyebrow">THE COMMUNITY</span><h2>{activeTopic==='All moments'?'Moments from everywhere':activeTopic}</h2><p>Stories shared by people, just like you.</p></div><button className="filter-button" onClick={()=>setActiveTopic('All moments')}><Globe2 size={16}/> Public <ChevronDown size={14}/></button></div>
+        {session && <button className="composer-teaser" onClick={()=>setComposeOpen(true)}><span className="teaser-avatar">{initials(profile?.display_name || 'You')}</span><span>What moment is on your mind?</span><span className="teaser-plus"><Plus size={18}/></span></button>}
+        {!session && <div className="welcome-strip"><div><b>Something on your heart?</b><span>Your story might be exactly what someone needs today.</span></div><button onClick={()=>{setAuthMode('signup');setAuthOpen(true)}}>Share your first moment <ArrowUpRight size={15}/></button></div>}
+        {notice && <div className="notice"><span>{notice}</span><button onClick={()=>setNotice('')}><X size={15}/></button></div>}
+        <div className="feed-list">
+          {visibleMoments.length===0 ? <div className="empty-state"><span className="empty-icon"><Sparkles size={24}/></span><h3>{query?'No moments found':'A little quiet here.'}</h3><p>{query?'Try a different word or topic.':'Be the first to share a moment in this space.'}</p>{session && <button className="primary-button" onClick={()=>setComposeOpen(true)}>Share a moment <Plus size={16}/></button>}</div> :
+          visibleMoments.map(moment=><article className="moment-card" key={moment.id}>
+            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div><span className="moment-topic">{moment.topic}</span><button className="more-button" aria-label="More options"><MoreHorizontal size={19}/></button></div>
+            <p className="moment-body">{moment.body}</p>
+            {moment.media_path && <MomentImage path={moment.media_path}/>}
+            <div className="moment-bottom"><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></div>
+          </article>)}
+        </div>
+        <footer className="mobile-foot">A quieter corner of the internet. <b>Life Moments</b></footer>
+      </section>
+
+      <aside className="right-rail">
+        <div className="manifesto-card"><span className="manifesto-spark"><Sparkles size={18}/></span><span className="eyebrow">OUR LITTLE PROMISE</span><h3>Less performing.<br/><em>More belonging.</em></h3><p>No follower counts. No popularity contests. No endless scroll designed to keep you here.</p><div className="manifesto-rule"/><div className="promise"><Check size={16}/> Your story belongs to you</div><div className="promise"><Check size={16}/> Share at your own pace</div><div className="promise"><Check size={16}/> Be kind. Be real. Be here.</div></div>
+        <div className="prompt-card"><span className="eyebrow">A GENTLE PROMPT</span><p>What's one small thing that made today feel a little lighter?</p><button onClick={()=>session?setComposeOpen(true):(setAuthMode('signup'),setAuthOpen(true))}>Reflect on this <ArrowUpRight size={15}/></button></div>
+        <div className="safety-note"><Shield size={17}/><div><b>Your space, your boundaries.</b><p>Choose what you share. You can report or block at any time.</p></div></div>
+      </aside>
+    </main>
+
+    {authOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><section className="modal auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="modal-mark"><Sparkles/></span><span className="eyebrow">WELCOME TO LIFE MOMENTS</span><h2>{authMode==='signup'?'Come as you are.':'Good to see you again.'}</h2><p className="modal-sub">{authMode==='signup'?'A place for your real life, not just the highlight reel.':'Pick up where you left off.'}</p><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Your name<input value={authName} onChange={e=>setAuthName(e.target.value)} placeholder="How should we call you?" maxLength={60}/></label>}<label>Email address<input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>{authMessage&&<div className="form-message">{authMessage}</div>}<button className="primary-button full" disabled={authBusy}>{authBusy?'Please wait...':authMode==='signup'?'Create your account':'Log in'} <ArrowUpRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Already have an account?':'New here?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthMessage('')}}>{authMode==='signup'?'Log in':'Create an account'}</button></div><div className="privacy-line"><Lock size={13}/> Your account and private moments stay yours.</div></section></div>}
+
+    {composeOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setComposeOpen(false)}}><section className="modal compose-modal"><button className="modal-close" onClick={()=>setComposeOpen(false)}><X/></button><span className="eyebrow">A MOMENT OF YOURS</span><h2>Put it into words.</h2><p className="modal-sub">Big or small, joyful or messy. There's room for all of it.</p><form onSubmit={publishMoment}><textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} placeholder="Today, something happened..." required/><div className="compose-meta"><select value={draftTopic} onChange={e=>setDraftTopic(e.target.value)}>{topics.slice(1).map(t=><option key={t}>{t}</option>)}</select><span>{draft.length}/3000</span></div><div className="compose-tools"><label className="upload-label"><ImagePlus size={17}/> Add a photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setMedia(e.target.files?.[0]||null)} hidden/></label>{media&&<span className="file-name">{media.name}<button type="button" onClick={()=>setMedia(null)}><X size={13}/></button></span>}<span className="tool-spacer"/><select value={visibility} onChange={e=>setVisibility(e.target.value as 'public'|'private')}><option value="public">🌍 Public</option><option value="private">🔒 Only me</option></select></div><button className="primary-button full" disabled={posting||!draft.trim()}>{posting?'Sharing...':'Share this moment'} <ArrowUpRight size={16}/></button></form><p className="compose-foot"><Shield size={13}/> You can choose who gets to see your moment.</p></section></div>}
+
+    {commentsFor && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCommentsFor(null)}}><section className="modal comments-modal"><button className="modal-close" onClick={()=>setCommentsFor(null)}><X/></button><span className="eyebrow">A LITTLE KINDNESS</span><h2>Be there for them.</h2><p className="modal-sub">Sometimes being heard makes all the difference.</p><div className="comments-list">{comments.length===0?<div className="no-comments">No words of support yet. You could be the first.</div>:comments.map(c=><div className="comment" key={c.id}><span className="comment-avatar">{initials(c.profile?.display_name)}</span><div><b>{c.profile?.display_name||'Community member'} <small>{timeAgo(c.created_at)}</small></b><p>{c.body}</p></div></div>)}</div><form className="comment-form" onSubmit={sendComment}><input value={commentDraft} onChange={e=>setCommentDraft(e.target.value)} placeholder={session?'Leave a kind word...':'Log in to leave a kind word'} maxLength={1000}/><button className="send-button" disabled={commentBusy||!commentDraft.trim()}><Send size={17}/></button></form>{!session&&<button className="inline-login" onClick={()=>{setCommentsFor(null);setAuthOpen(true)}}>Log in to join the conversation</button>}</section></div>}
+  </div>
+}
+
+function MomentImage({path}:{path:string}) {
+  const [url,setUrl] = useState('')
+  useEffect(()=>{let alive=true;supabase.storage.from('moment-media').createSignedUrl(path,3600).then(({data})=>{if(alive&&data?.signedUrl)setUrl(data.signedUrl)});return()=>{alive=false}},[path])
+  return url ? <img className="moment-image" src={url} alt="Shared moment"/> : null
+}
