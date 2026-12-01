@@ -83,7 +83,14 @@ export default function App() {
     const ids = [...new Set(safeRows.map(row => row.author_id))]
     const { data: people } = ids.length ? await supabase.from('profiles').select('id,display_name,username,bio,avatar_url').in('id',ids) : {data:[]}
     const map = new Map((people || []).map((p:any) => [p.id,p]))
-    setMoments(safeRows.map(row => ({...row,profile:map.get(row.author_id)})))
+    const { data: commentRows } = safeRows.length
+      ? await supabase.from('comments').select('moment_id').in('moment_id',safeRows.map(row => row.id))
+      : {data:[]}
+    const commentCounts = new Map<string,number>()
+    ;(commentRows || []).forEach((comment:any) => {
+      commentCounts.set(comment.moment_id,(commentCounts.get(comment.moment_id) || 0) + 1)
+    })
+    setMoments(safeRows.map(row => ({...row,profile:map.get(row.author_id),commentCount:commentCounts.get(row.id) || 0})))
   }
 
   const visibleMoments = useMemo(() => moments.filter(m => (!sharedMomentId || m.id===sharedMomentId) && (!query || m.body.toLowerCase().includes(query.toLowerCase()) || m.topic.toLowerCase().includes(query.toLowerCase()) || m.profile?.display_name.toLowerCase().includes(query.toLowerCase()))), [moments,query,sharedMomentId])
@@ -144,7 +151,14 @@ export default function App() {
     setCommentBusy(true)
     const { error } = await supabase.from('comments').insert({moment_id:commentsFor,author_id:session.user.id,body:commentDraft.trim()})
     if (error) setNotice(error.message)
-    else { setCommentDraft(''); await openComments(commentsFor) }
+    else {
+      const momentId = commentsFor
+      setCommentDraft('')
+      setMoments(current => current.map(moment => moment.id === momentId
+        ? {...moment,commentCount:(moment.commentCount || 0) + 1}
+        : moment))
+      await openComments(momentId)
+    }
     setCommentBusy(false)
   }
 
@@ -235,7 +249,7 @@ export default function App() {
             <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div>{moment.visibility==='private'?<span className="moment-topic private-topic"><Lock size={11}/> Only you</span>:<span className="moment-topic">{moment.topic}</span>}<button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
             <p className="moment-body">{moment.body}</p>
             {moment.media_path && <MomentImage path={moment.media_path}/>}
-            <div className="moment-bottom">{moment.visibility==='private'?<span className="private-footnote"><Lock size={13}/> This moment is visible only to you.</span>:<><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></>}</div>
+            <div className="moment-bottom">{moment.visibility==='private'?<span className="private-footnote"><Lock size={13}/> This moment is visible only to you.</span>:<><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them <span className="comment-count">{moment.commentCount || 0}</span></button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></>}</div>
           </article>)}
         </div>
         <footer className="mobile-foot">A quieter corner of the internet. <b>Life Moments</b></footer>
