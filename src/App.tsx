@@ -28,6 +28,7 @@ export default function App() {
   const [moments, setMoments] = useState<Moment[]>([])
   const [activeTopic, setActiveTopic] = useState('All moments')
   const [query, setQuery] = useState('')
+  const [sharedMomentId] = useState(()=>new URLSearchParams(window.location.search).get('moment'))
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'signin'|'signup'>('signup')
   const [authEmail, setAuthEmail] = useState('')
@@ -68,7 +69,9 @@ export default function App() {
   }
 
   async function loadMoments() {
-    let request = supabase.from('moments').select('*').eq('visibility','public').order('created_at',{ascending:false}).limit(60)
+    let request = supabase.from('moments').select('*').order('created_at',{ascending:false}).limit(60)
+    if (session?.user) request = request.or('visibility.eq.public,author_id.eq.'+session.user.id)
+    else request = request.eq('visibility','public')
     if (activeTopic !== 'All moments') request = request.eq('topic',activeTopic)
     const { data, error } = await request
     if (error) { setNotice(error.message); return }
@@ -82,7 +85,7 @@ export default function App() {
     setMoments(safeRows.map(row => ({...row,profile:map.get(row.author_id)})))
   }
 
-  const visibleMoments = useMemo(() => moments.filter(m => !query || m.body.toLowerCase().includes(query.toLowerCase()) || m.topic.toLowerCase().includes(query.toLowerCase()) || m.profile?.display_name.toLowerCase().includes(query.toLowerCase())), [moments,query])
+  const visibleMoments = useMemo(() => moments.filter(m => (!sharedMomentId || m.id===sharedMomentId) && (!query || m.body.toLowerCase().includes(query.toLowerCase()) || m.topic.toLowerCase().includes(query.toLowerCase()) || m.profile?.display_name.toLowerCase().includes(query.toLowerCase()))), [moments,query,sharedMomentId])
 
   async function submitAuth(e: FormEvent) {
     e.preventDefault(); setAuthBusy(true); setAuthMessage('')
@@ -197,10 +200,10 @@ export default function App() {
         <div className="feed-list">
           {visibleMoments.length===0 ? <div className="empty-state"><span className="empty-icon"><Sparkles size={24}/></span><h3>{query?'No moments found':'A little quiet here.'}</h3><p>{query?'Try a different word or topic.':'Be the first to share a moment in this space.'}</p>{session && <button className="primary-button" onClick={()=>setComposeOpen(true)}>Share a moment <Plus size={16}/></button>}</div> :
           visibleMoments.map(moment=><article className="moment-card" key={moment.id}>
-            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div><span className="moment-topic">{moment.topic}</span><button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
+            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div>{moment.visibility==='private'?<span className="moment-topic private-topic"><Lock size={11}/> Only you</span>:<span className="moment-topic">{moment.topic}</span>}<button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
             <p className="moment-body">{moment.body}</p>
             {moment.media_path && <MomentImage path={moment.media_path}/>}
-            <div className="moment-bottom"><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></div>
+            <div className="moment-bottom">{moment.visibility==='private'?<span className="private-footnote"><Lock size={13}/> This moment is visible only to you.</span>:<><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></>}</div>
           </article>)}
         </div>
         <footer className="mobile-foot">A quieter corner of the internet. <b>Life Moments</b></footer>
