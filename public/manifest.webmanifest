@@ -1,0 +1,10 @@
+{
+  "name": "Life Moments",
+  "short_name": "Moments",
+  "description": "A quieter place for the moments that make us human.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f5f0",
+  "theme_color": "#f7f5f0",
+  "icons": []
+}
