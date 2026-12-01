@@ -36,6 +36,7 @@ export default function App() {
   const [authName, setAuthName] = useState('')
   const [authMessage, setAuthMessage] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
+  const [shareTarget, setShareTarget] = useState<{url:string;text:string}|null>(null)
   const [composeOpen, setComposeOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [draftTopic, setDraftTopic] = useState('New beginnings')
@@ -147,12 +148,43 @@ export default function App() {
     setCommentBusy(false)
   }
 
-  async function shareMoment(moment: Moment) {
+  function shareMoment(moment: Moment) {
     const url = `${location.origin}/?moment=${moment.id}`
-    try {
-      if (navigator.share) await navigator.share({title:'A moment on Life Moments',text:moment.body.slice(0,120),url})
-      else { await navigator.clipboard.writeText(url); setNotice('Moment link copied.') }
-    } catch { /* share sheet dismissed */ }
+    setShareTarget({url,text:moment.body.slice(0,240)})
+  }
+
+  async function shareTo(destination: string) {
+    if (!shareTarget) return
+    const {url,text} = shareTarget
+    const encodedUrl = encodeURIComponent(url)
+    const encodedText = encodeURIComponent(text)
+    const targets: Record<string,string> = {
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+      whatsapp: `https://wa.me/?text=${encodedText}%20${encodedUrl}`,
+      telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
+      x: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`,
+      email: `mailto:?subject=${encodeURIComponent('A moment on Life Moments')}&body=${encodedText}%0A${encodedUrl}`
+    }
+    if (destination === 'instagram' || destination === 'more') {
+      try {
+        if (navigator.share) await navigator.share({title:'A moment on Life Moments',text,url})
+        else { await navigator.clipboard.writeText(`${text} ${url}`); setNotice('Caption and link copied. Paste them into your Instagram post or story.') }
+      } catch { /* share sheet dismissed */ }
+      if (destination === 'instagram' && !navigator.share) setShareTarget(null)
+      return
+    }
+    const target = targets[destination]
+    if (target) window.open(target,'_blank','noopener,noreferrer')
+    setShareTarget(null)
+  }
+
+  async function signInWithGoogle() {
+    setAuthBusy(true); setAuthMessage('')
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo:window.location.origin}
+    })
+    if (error) { setAuthMessage(error.message); setAuthBusy(false) }
   }
 
   async function reportMoment(moment: Moment) {
@@ -216,7 +248,9 @@ export default function App() {
       </aside>
     </main>
 
-    {authOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><section className="modal auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="modal-mark"><Sparkles/></span><span className="eyebrow">WELCOME TO LIFE MOMENTS</span><h2>{authMode==='signup'?'Come as you are.':'Good to see you again.'}</h2><p className="modal-sub">{authMode==='signup'?'A place for your real life, not just the highlight reel.':'Pick up where you left off.'}</p><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Your name<input value={authName} onChange={e=>setAuthName(e.target.value)} placeholder="How should we call you?" maxLength={60}/></label>}<label>Email address<input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>{authMessage&&<div className="form-message">{authMessage}</div>}<button className="primary-button full" disabled={authBusy}>{authBusy?'Please wait...':authMode==='signup'?'Create your account':'Log in'} <ArrowUpRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Already have an account?':'New here?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthMessage('')}}>{authMode==='signup'?'Log in':'Create an account'}</button></div><div className="privacy-line"><Lock size={13}/> Your account and private moments stay yours.</div></section></div>}
+    {authOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><section className="modal auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="modal-mark"><Sparkles/></span><span className="eyebrow">WELCOME TO LIFE MOMENTS</span><h2>{authMode==='signup'?'Come as you are.':'Good to see you again.'}</h2><p className="modal-sub">{authMode==='signup'?'A place for your real life, not just the highlight reel.':'Pick up where you left off.'}</p><button type="button" className="google-auth-button" onClick={signInWithGoogle} disabled={authBusy}><b className="google-g">G</b> Continue with Google</button><div className="auth-divider"><span>or continue with email</span></div><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Your name<input value={authName} onChange={e=>setAuthName(e.target.value)} placeholder="How should we call you?" maxLength={60}/></label>}<label>Email address<input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>{authMessage&&<div className="form-message">{authMessage}</div>}<button className="primary-button full" disabled={authBusy}>{authBusy?'Please wait...':authMode==='signup'?'Create your account':'Log in'} <ArrowUpRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Already have an account?':'New here?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthMessage('')}}>{authMode==='signup'?'Log in':'Create an account'}</button></div><div className="privacy-line"><Lock size={13}/> Your account and private moments stay yours.</div></section></div>}
+
+    {shareTarget && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShareTarget(null)}}><section className="modal share-modal"><button className="modal-close" onClick={()=>setShareTarget(null)}><X/></button><span className="modal-mark"><Share2/></span><span className="eyebrow">PASS THE MOMENT ON</span><h2>Share this moment.</h2><p className="modal-sub">Send this story to someone who might connect with it.</p><div className="share-grid"><button onClick={()=>shareTo('facebook')}><span className="share-icon facebook">f</span>Facebook</button><button onClick={()=>shareTo('whatsapp')}><span className="share-icon whatsapp">◉</span>WhatsApp</button><button onClick={()=>shareTo('telegram')}><span className="share-icon telegram">➤</span>Telegram</button><button onClick={()=>shareTo('x')}><span className="share-icon x-brand">𝕏</span>X</button><button onClick={()=>shareTo('instagram')}><span className="share-icon instagram">◎</span>Instagram</button><button onClick={()=>shareTo('email')}><span className="share-icon email">✉</span>Email</button><button className="share-copy" onClick={()=>{navigator.clipboard.writeText(shareTarget.url);setNotice('Moment link copied.');setShareTarget(null)}}><Share2 size={16}/> Copy link</button><button className="share-copy" onClick={()=>shareTo('more')}><Share2 size={16}/> More apps</button></div><p className="share-hint">Instagram sharing uses your phone's share menu when available; otherwise copy the link and paste it into your post or story.</p></section></div>}
 
     {composeOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setComposeOpen(false)}}><section className="modal compose-modal"><button className="modal-close" onClick={()=>setComposeOpen(false)}><X/></button><span className="eyebrow">A MOMENT OF YOURS</span><h2>Put it into words.</h2><p className="modal-sub">Big or small, joyful or messy. There's room for all of it.</p><form onSubmit={publishMoment}><textarea autoFocus value={draft} onChange={e=>setDraft(e.target.value)} maxLength={3000} placeholder="Today, something happened..." required/><div className="compose-meta"><select value={draftTopic} onChange={e=>setDraftTopic(e.target.value)}>{topics.slice(1).map(t=><option key={t}>{t}</option>)}</select><span>{draft.length}/3000</span></div><div className="compose-tools"><label className="upload-label"><ImagePlus size={17}/> Add a photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setMedia(e.target.files?.[0]||null)} hidden/></label>{media&&<span className="file-name">{media.name}<button type="button" onClick={()=>setMedia(null)}><X size={13}/></button></span>}<span className="tool-spacer"/><select value={visibility} onChange={e=>setVisibility(e.target.value as 'public'|'private')}><option value="public">🌍 Public</option><option value="private">🔒 Only me</option></select></div><button className="primary-button full" disabled={posting||!draft.trim()}>{posting?'Sharing...':'Share this moment'} <ArrowUpRight size={16}/></button></form><p className="compose-foot"><Shield size={13}/> You can choose who gets to see your moment.</p></section></div>}
 
