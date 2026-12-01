@@ -47,6 +47,7 @@ export default function App() {
   const [commentDraft, setCommentDraft] = useState('')
   const [commentBusy, setCommentBusy] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [activeMomentMenu, setActiveMomentMenu] = useState<string|null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({data}) => setSession(data.session))
@@ -72,10 +73,13 @@ export default function App() {
     const { data, error } = await request
     if (error) { setNotice(error.message); return }
     const rows = (data || []) as Moment[]
-    const ids = [...new Set(rows.map(row => row.author_id))]
+    const { data: blockedRows } = session?.user ? await supabase.from('blocks').select('blocked_id').eq('blocker_id',session.user.id) : {data:[]}
+    const blockedIds = new Set((blockedRows || []).map((row:any)=>row.blocked_id))
+    const safeRows = rows.filter(row => !blockedIds.has(row.author_id))
+    const ids = [...new Set(safeRows.map(row => row.author_id))]
     const { data: people } = ids.length ? await supabase.from('profiles').select('id,display_name,username,bio,avatar_url').in('id',ids) : {data:[]}
     const map = new Map((people || []).map((p:any) => [p.id,p]))
-    setMoments(rows.map(row => ({...row,profile:map.get(row.author_id)})))
+    setMoments(safeRows.map(row => ({...row,profile:map.get(row.author_id)})))
   }
 
   const visibleMoments = useMemo(() => moments.filter(m => !query || m.body.toLowerCase().includes(query.toLowerCase()) || m.topic.toLowerCase().includes(query.toLowerCase()) || m.profile?.display_name.toLowerCase().includes(query.toLowerCase())), [moments,query])
@@ -148,7 +152,23 @@ export default function App() {
     } catch { /* share sheet dismissed */ }
   }
 
-  async function signOut() { await supabase.auth.signOut(); setMobileMenu(false) }
+  async function reportMoment(moment: Moment) {
+    if (!session?.user) { setAuthOpen(true); setActiveMomentMenu(null); return }
+    const { error } = await supabase.from('reports').insert({reporter_id:session.user.id,moment_id:moment.id,reported_user_id:moment.author_id,reason:'Community report'})
+    setNotice(error ? error.message : 'Thank you. The moment has been reported for review.')
+    setActiveMomentMenu(null)
+  }
+
+  async function blockAuthor(moment: Moment) {
+    if (!session?.user) { setAuthOpen(true); setActiveMomentMenu(null); return }
+    if (moment.author_id === session.user.id) return
+    const { error } = await supabase.from('blocks').insert({blocker_id:session.user.id,blocked_id:moment.author_id})
+    if (error) setNotice(error.message.includes('duplicate') ? 'You have already blocked this person.' : error.message)
+    else { setNotice('This person is now blocked. Their public moments are hidden from your feed.'); await loadMoments() }
+    setActiveMomentMenu(null)
+  }
+
+  async function signOut() { await supabase.auth.signOut(); setMobileMenu(false); setActiveMomentMenu(null) }
 
   return <div className="app-shell">
     <header className="topbar">
@@ -177,7 +197,7 @@ export default function App() {
         <div className="feed-list">
           {visibleMoments.length===0 ? <div className="empty-state"><span className="empty-icon"><Sparkles size={24}/></span><h3>{query?'No moments found':'A little quiet here.'}</h3><p>{query?'Try a different word or topic.':'Be the first to share a moment in this space.'}</p>{session && <button className="primary-button" onClick={()=>setComposeOpen(true)}>Share a moment <Plus size={16}/></button>}</div> :
           visibleMoments.map(moment=><article className="moment-card" key={moment.id}>
-            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div><span className="moment-topic">{moment.topic}</span><button className="more-button" aria-label="More options"><MoreHorizontal size={19}/></button></div>
+            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div><span className="moment-topic">{moment.topic}</span><button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
             <p className="moment-body">{moment.body}</p>
             {moment.media_path && <MomentImage path={moment.media_path}/>}
             <div className="moment-bottom"><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></div>
