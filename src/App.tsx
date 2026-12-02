@@ -107,6 +107,7 @@ export default function App() {
     if (session?.user) request = request.or('visibility.eq.public,author_id.eq.'+session.user.id)
     else request = request.eq('visibility','public')
     if (activeTopic !== 'All moments') request = request.eq('topic',activeTopic)
+    if (sharedMomentId) request = request.eq('id',sharedMomentId)
     const { data, error } = await request
     if (error) { setNotice(error.message); return }
     const rows = (data || []) as Moment[]
