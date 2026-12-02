@@ -130,8 +130,14 @@ export default function App() {
     setProfileSaving(true); setProfileError('')
     const updates = {id:session.user.id,display_name:cleanName,username:cleanUsername || null,bio:profileBio.trim().slice(0,160)}
     const {data,error} = await supabase.from('profiles').update({display_name:updates.display_name,username:updates.username,bio:updates.bio}).eq('id',session.user.id).select('id,display_name,username,bio,avatar_url').single()
-    if (error) setProfileError(error.message)
-    else { setProfile(data as Profile); setProfileOpen(false); setNotice('Your profile has been updated.') }
+    if (error) {
+      setProfileError(error.code === '23505' ? 'That username is already taken. Please choose another.' : error.message)
+    } else {
+      setProfile(data as Profile)
+      setProfileOpen(false)
+      setNotice('Your profile has been updated.')
+      await loadMoments()
+    }
     setProfileSaving(false)
   }
 
@@ -301,7 +307,7 @@ export default function App() {
         <div className="feed-list">
           {visibleMoments.length===0 ? <div className="empty-state"><span className="empty-icon"><Sparkles size={24}/></span><h3>{query?'No moments found':'Your story could start something meaningful.'}</h3><p>{query?'Try a different word or topic.':'Share a thought, a small joy, or something you’re working through.'}</p>{session && <button className="primary-button" onClick={()=>setComposeOpen(true)}>Share a moment <Plus size={16}/></button>}</div> :
           visibleMoments.map(moment=><article className="moment-card" key={moment.id}>
-            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span></div>{moment.visibility==='private'?<span className="moment-topic private-topic"><Lock size={11}/> Only you</span>:<span className="moment-topic">{moment.topic}</span>}<button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
+            <div className="moment-top"><div className="person-avatar">{moment.profile?.avatar_url?<img src={moment.profile.avatar_url}/>:initials(moment.profile?.display_name)}</div><div className="person-meta"><b>{moment.profile?.display_name || 'Community member'}</b><span>{moment.profile?.username ? '@'+moment.profile.username+' · ' : ''}{timeAgo(moment.created_at)}</span>{moment.visibility==='public'&&moment.profile?.bio&&<small className="person-bio">{moment.profile.bio}</small>}</div>{moment.visibility==='private'?<span className="moment-topic private-topic"><Lock size={11}/> Only you</span>:<span className="moment-topic">{moment.topic}</span>}<button className="more-button" aria-label="More options" onClick={()=>setActiveMomentMenu(activeMomentMenu===moment.id?null:moment.id)}><MoreHorizontal size={19}/></button>{activeMomentMenu===moment.id&&<div className="moment-actions-menu"><button onClick={()=>reportMoment(moment)}>Report this moment</button>{session?.user?.id!==moment.author_id&&<button onClick={()=>blockAuthor(moment)}>Block this person</button>}</div>}</div>
             <p className="moment-body">{moment.body}</p>
             {moment.media_path && <MomentImage path={moment.media_path}/>}
             <div className="moment-bottom">{moment.visibility==='private'?<span className="private-footnote"><Lock size={13}/> This moment is visible only to you.</span>:<><button onClick={()=>openComments(moment.id)}><MessageCircle size={17}/> Be there for them</button><button onClick={()=>shareMoment(moment)}><Share2 size={16}/> Share</button><span className="no-like-note"><HeartHandshake size={15}/> Kindness over metrics</span></>}</div>
