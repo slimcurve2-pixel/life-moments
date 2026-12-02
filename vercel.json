@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/" }]
+  "rewrites": [
+    { "source": "/moment/:id", "destination": "/api/moment-preview?id=:id" },
+    { "source": "/(.*)", "destination": "/" }
+  ]
 }
