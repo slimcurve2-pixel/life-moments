@@ -24,7 +24,7 @@ export default async function handler(req, res) {
 
   const title = moment ? 'A moment on Life Moments' : 'Life Moments — Every moment matters'
   const description = moment
-    ? String(moment.body || '').replace(/\\s+/g, ' ').trim().slice(0, 220)
+    ? String(moment.body || '').replace(/\s+/g, ' ').trim().slice(0, 220)
     : 'Share real stories, small joys, and difficult days. No likes, no followers, no pressure.'
   const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
