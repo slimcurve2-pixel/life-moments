@@ -225,3 +225,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .upload-label{font-size:12px}
  .profile-privacy{font-size:10px}
 }
+
+
+/* Public author bio: subtle context without competing with the story */
+.person-bio{display:block;max-width:390px;margin-top:3px;font-size:12px;line-height:1.45;color:#718176;overflow-wrap:anywhere}
+.person-meta{min-width:0}
+@media(max-width:720px){.person-bio{font-size:11px;max-width:250px}}
