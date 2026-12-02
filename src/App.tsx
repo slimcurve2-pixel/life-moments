@@ -129,7 +129,7 @@ export default function App() {
     }
     setProfileSaving(true); setProfileError('')
     const updates = {id:session.user.id,display_name:cleanName,username:cleanUsername || null,bio:profileBio.trim().slice(0,160)}
-    const {data,error} = await supabase.from('profiles').upsert(updates,{onConflict:'id'}).select('id,display_name,username,bio,avatar_url').single()
+    const {data,error} = await supabase.from('profiles').update({display_name:updates.display_name,username:updates.username,bio:updates.bio}).eq('id',session.user.id).select('id,display_name,username,bio,avatar_url').single()
     if (error) setProfileError(error.message)
     else { setProfile(data as Profile); setProfileOpen(false); setNotice('Your profile has been updated.') }
     setProfileSaving(false)
