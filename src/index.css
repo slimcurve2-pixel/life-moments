@@ -64,3 +64,126 @@
 @media(max-width:760px){.admin-content{padding:28px 15px}.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.admin-stat{padding:14px;min-height:120px}.admin-stat strong{font-size:24px}.admin-heading{align-items:flex-start}.admin-heading h1{font-size:27px}.admin-top{padding:0 14px}.admin-bars{gap:10px}.admin-stat-label{font-size:12px}.admin-security-note{align-items:flex-start;line-height:1.6}}
 
 .admin-traffic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;margin-top:20px}.admin-traffic-grid h3{font:700 14px Manrope;color:#435b49;margin:0 0 10px}.admin-traffic-row{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid #eef0e9;font-size:13px;color:#637168}.admin-traffic-row strong{color:#385540}.admin-empty{font-size:13px;color:#87938a}@media(max-width:600px){.admin-traffic-grid{grid-template-columns:1fr;gap:20px}}
+
+
+/* Life Moments visual refresh — calmer hierarchy, softer surfaces, clearer reading */
+:root{
+  --ink:#263b31;
+  --muted:#68776e;
+  --green:#416b55;
+  --green-dark:#315541;
+  --sage:#e8efe7;
+  --line:#e6e8df;
+  --paper:#fffefa;
+}
+body{
+  background:
+    radial-gradient(ellipse at 12% 4%,rgba(226,235,224,.48),transparent 34rem),
+    #f7f7f2;
+  color:var(--ink);
+  letter-spacing:.005em;
+}
+.topbar{
+  height:72px;
+  background:rgba(255,254,250,.92);
+  border-bottom-color:rgba(220,226,216,.8);
+  box-shadow:0 3px 20px rgba(39,58,45,.035);
+}
+.brand{font-size:21px;letter-spacing:-1px}
+.brand-mark{border-radius:12px;background:#e8efe6}
+.top-search{
+  background:#f5f6f1;
+  border-color:#e7eae2;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+.top-search:focus-within{background:#fff;border-color:#b7cbb8;box-shadow:0 0 0 3px rgba(90,128,94,.09)}
+.layout{padding-top:38px;gap:38px}
+.rail-intro h1{font-size:37px;line-height:1.12;letter-spacing:-2px}
+.rail-intro h1 em{color:#66836b}
+.rail-intro p{max-width:225px}
+.rail-nav button{transition:background .18s,color .18s,transform .18s}
+.rail-nav button:hover{transform:translateX(2px)}
+.feed-heading{margin-bottom:22px}
+.feed-heading h2{font-size:27px;letter-spacing:-1.1px}
+.feed-heading p{line-height:1.6}
+.welcome-strip{
+  background:linear-gradient(115deg,#e9f0e7,#f0f3eb);
+  border:1px solid #e1e9df;
+  border-radius:15px;
+  padding:19px 20px;
+  box-shadow:0 5px 18px rgba(54,83,59,.045);
+}
+.welcome-strip b{font-size:14px;letter-spacing:-.2px}
+.welcome-strip span{line-height:1.6}
+.welcome-strip .welcome-trust{font-size:11px;color:#718575}
+.welcome-strip button{
+  border-radius:24px;
+  background:#416b55;
+  color:#fff;
+  padding:11px 14px;
+  transition:background .2s,transform .2s;
+}
+.welcome-strip button:hover{background:#315541;transform:translateY(-1px)}
+.moment-card{
+  border:1px solid #e8e9e2;
+  border-radius:17px;
+  padding:21px 22px 13px;
+  box-shadow:0 5px 20px rgba(40,57,44,.035);
+  transition:transform .2s,box-shadow .2s,border-color .2s;
+}
+.moment-card:hover{
+  transform:translateY(-2px);
+  border-color:#dce4d9;
+  box-shadow:0 10px 28px rgba(40,57,44,.065);
+}
+.person-avatar{width:40px;height:40px}
+.person-meta b{font-size:13px;letter-spacing:-.1px}
+.person-meta span{font-size:11px}
+.moment-body{
+  font-size:15.5px;
+  line-height:1.95;
+  letter-spacing:.005em;
+  color:#3e4c43;
+  margin:19px 0 20px;
+}
+.moment-topic{background:#f0f3ec;border:1px solid #e8ede4}
+.moment-bottom{padding-top:12px}
+.moment-bottom button{font-weight:600;transition:color .18s}
+.manifesto-card{
+  border:1px solid #e0e9dc;
+  background:linear-gradient(150deg,#edf2e9,#e6ede3);
+  box-shadow:0 5px 18px rgba(54,83,59,.04);
+}
+.manifesto-card h3{font-size:24px;line-height:1.25}
+.prompt-card{box-shadow:0 4px 16px rgba(40,57,44,.035)}
+.modal{
+  border:1px solid rgba(235,236,228,.9);
+  box-shadow:0 28px 90px rgba(23,37,29,.24);
+}
+.modal h2{letter-spacing:-1px}
+.modal form label input,.compose-modal textarea,.comment-form input{
+  transition:border-color .2s,box-shadow .2s;
+}
+.modal form label input:focus,.compose-modal textarea:focus,.comment-form input:focus{
+  border-color:#9bb79d;
+  box-shadow:0 0 0 3px rgba(90,128,94,.09);
+}
+.primary-button{box-shadow:0 3px 8px rgba(49,84,65,.12)}
+.empty-state{padding:52px 22px;border-style:solid;border-color:#e8eae2}
+.empty-state h3{font-size:19px;letter-spacing:-.4px}
+.empty-state p{font-size:13px;line-height:1.7}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:3px solid rgba(90,128,94,.25);
+  outline-offset:2px;
+}
+@media(max-width:720px){
+  .topbar{height:62px}
+  .layout{padding-top:21px}
+  .rail-intro h1{font-size:30px;letter-spacing:-1.5px}
+  .feed-heading h2{font-size:23px}
+  .welcome-strip{padding:16px}
+  .welcome-strip button{padding:10px 13px}
+  .moment-card{border-radius:15px;padding:16px 15px 11px}
+  .moment-body{font-size:14.5px;line-height:1.85}
+  .moment-card:hover{transform:none}
+}
