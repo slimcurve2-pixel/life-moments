@@ -187,3 +187,41 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .moment-body{font-size:14.5px;line-height:1.85}
   .moment-card:hover{transform:none}
 }
+
+
+/* Profile editor and refined moment composer */
+.profile-menu{min-width:235px;padding:9px;border:1px solid #e4e9e1;border-radius:15px;background:#fffefa;box-shadow:0 18px 45px rgba(31,49,37,.14)}
+.profile-menu .menu-person{padding:10px 11px 13px;margin-bottom:5px;border-bottom:1px solid #edf0e9;display:flex;flex-direction:column;gap:5px}
+.profile-menu .menu-person b{font-size:14px;color:#304638}
+.profile-menu .menu-person span{font-size:11px;color:#7a887e;overflow-wrap:anywhere}
+.profile-menu>button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:transparent;border-radius:9px;padding:11px;color:#53675a;font-size:13px}
+.profile-menu>button:hover{background:#f1f5ef;color:#315541}
+.profile-modal{width:min(100%,510px)}
+.profile-modal form{display:flex;flex-direction:column;gap:2px}
+.profile-modal form label{margin-bottom:12px}
+.profile-modal form label input,.profile-bio-input{width:100%;border:1px solid #e4e8df;border-radius:10px;background:#fff;padding:12px 13px;color:#304238;font:14px 'DM Sans',sans-serif;outline:none}
+.profile-bio-input{min-height:100px;resize:vertical;line-height:1.65}
+.profile-modal form label input:focus,.profile-bio-input:focus{border-color:#9bb79d;box-shadow:0 0 0 3px rgba(90,128,94,.09)}
+.field-hint{font-size:11px;font-weight:400;color:#89958b}
+.profile-privacy{display:flex;align-items:center;justify-content:center;gap:7px;border-top:1px solid #edf0e9;margin-top:17px;padding-top:14px;color:#819084;font-size:11px}
+.compose-modal{padding:34px}
+.compose-modal h2{font-size:28px}
+.compose-modal textarea{min-height:175px;border-radius:14px;padding:16px;font-size:15px;line-height:1.8;background:#fff}
+.compose-meta,.compose-tools{gap:10px}
+.compose-meta select,.compose-tools select{min-height:40px;border-radius:10px;padding:8px 12px;background:#fbfcf9}
+.upload-label{border:1px solid #e4e9e1;border-radius:10px;padding:10px 12px;background:#fbfcf9;transition:background .2s,border-color .2s}
+.upload-label:hover{background:#f0f5ee;border-color:#cbdac9}
+.compose-tools{flex-wrap:wrap}
+.compose-modal .primary-button{margin-top:17px;min-height:47px;border-radius:12px}
+.compose-foot{line-height:1.6;text-align:center}
+@media(max-width:720px){
+ .profile-modal{padding:28px 20px}
+ .compose-modal{padding:27px 19px}
+ .compose-modal h2{font-size:24px}
+ .compose-modal textarea{min-height:145px;font-size:14px}
+ .compose-meta,.compose-tools{align-items:stretch}
+ .compose-meta select,.compose-tools select{max-width:100%;min-width:0}
+ .compose-tools .tool-spacer{display:none}
+ .upload-label{font-size:12px}
+ .profile-privacy{font-size:10px}
+}
