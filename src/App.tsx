@@ -182,7 +182,7 @@ export default function App() {
   }
 
   function shareMoment(moment: Moment) {
-    const url = `${location.origin}/?moment=${moment.id}`
+    const url = `${location.origin}/moment/${moment.id}`
     setShareTarget({url,text:moment.body.slice(0,240)})
   }
 
