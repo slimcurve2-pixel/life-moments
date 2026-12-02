@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  ArrowUpRight, ArrowLeft, Bookmark, Check, ChevronDown, Compass, HeartHandshake, ImagePlus,
+  ArrowUpRight, ArrowLeft, Bookmark, BarChart3, Check, ChevronDown, Compass, HeartHandshake, ImagePlus,
   LogIn, LogOut, MessageCircle, Plus, Search, Send, Shield, Sparkles, UserRound,
   X, Globe2, Lock, MoreHorizontal, Share2, Menu, Users, FileText, MessageSquare, Flag, RefreshCw
 } from 'lucide-react'
