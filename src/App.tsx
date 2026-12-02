@@ -26,6 +26,12 @@ export default function App() {
   const [session, setSession] = useState<any>(null)
   const [sessionReady, setSessionReady] = useState(false)
   const [profile, setProfile] = useState<Profile|null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profileName, setProfileName] = useState('')
+  const [profileUsername, setProfileUsername] = useState('')
+  const [profileBio, setProfileBio] = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [moments, setMoments] = useState<Moment[]>([])
   const [activeTopic, setActiveTopic] = useState('All moments')
   const [query, setQuery] = useState('')
@@ -100,6 +106,33 @@ export default function App() {
   async function loadProfile(id: string) {
     const { data } = await supabase.from('profiles').select('*').eq('id',id).maybeSingle()
     if (data) setProfile(data as Profile)
+  }
+
+  function openProfileEditor() {
+    setProfileName(profile?.display_name || '')
+    setProfileUsername(profile?.username || '')
+    setProfileBio(profile?.bio || '')
+    setProfileError('')
+    setProfileOpen(true)
+    setMobileMenu(false)
+  }
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault()
+    if (!session?.user) return
+    const cleanName = profileName.trim()
+    const cleanUsername = profileUsername.trim().replace(/^@/, '').toLowerCase()
+    if (!cleanName) { setProfileError('Please enter your name.'); return }
+    if (cleanUsername && !/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      setProfileError('Username must be 3–24 characters using letters, numbers, or underscores.')
+      return
+    }
+    setProfileSaving(true); setProfileError('')
+    const updates = {id:session.user.id,display_name:cleanName,username:cleanUsername || null,bio:profileBio.trim().slice(0,160)}
+    const {data,error} = await supabase.from('profiles').upsert(updates,{onConflict:'id'}).select('id,display_name,username,bio,avatar_url').single()
+    if (error) setProfileError(error.message)
+    else { setProfile(data as Profile); setProfileOpen(false); setNotice('Your profile has been updated.') }
+    setProfileSaving(false)
   }
 
   async function loadMoments() {
@@ -249,7 +282,7 @@ export default function App() {
         {session ? <><button className="quiet-button desktop-only" onClick={()=>setComposeOpen(true)}><Plus size={17}/> Share a moment</button><button className="avatar-button" onClick={()=>setMobileMenu(!mobileMenu)}>{profile?.avatar_url ? <img src={profile.avatar_url}/> : initials(profile?.display_name || session.user.email || 'M')}</button></> :
           <><button className="text-button desktop-only" onClick={()=>{setAuthMode('signin');setAuthOpen(true)}}>Log in</button><button className="primary-button small" onClick={()=>{setAuthMode('signup');setAuthOpen(true)}}>Join the community <ArrowUpRight size={15}/></button></>}
       </div>
-      {mobileMenu && <div className="profile-menu"><div className="menu-person"><b>{profile?.display_name}</b><span>{session?.user?.email}</span></div>{session?.user?.app_metadata?.role==='admin'&&<a className="admin-menu-link" href="/admin"><Shield size={16}/> Admin dashboard</a>}<button onClick={()=>{setComposeOpen(true);setMobileMenu(false)}}><Plus size={16}/> Share a moment</button><button onClick={signOut}><LogOut size={16}/> Log out</button></div>}
+      {mobileMenu && <div className="profile-menu"><div className="menu-person"><b>{profile?.display_name || 'Your profile'}</b><span>{profile?.username ? '@'+profile.username+' · ' : ''}{session?.user?.email}</span></div><button onClick={openProfileEditor}><UserRound size={16}/> Edit profile</button>{session?.user?.app_metadata?.role==='admin'&&<a className="admin-menu-link" href="/admin"><Shield size={16}/> Admin dashboard</a>}<button onClick={()=>{setComposeOpen(true);setMobileMenu(false)}}><Plus size={16}/> Share a moment</button><button onClick={signOut}><LogOut size={16}/> Log out</button></div>}
     </header>
 
     <main className="layout">
@@ -283,6 +316,8 @@ export default function App() {
         <div className="safety-note"><Shield size={17}/><div><b>Your space, your boundaries.</b><p>Choose what you share. You can report or block at any time.</p></div></div>
       </aside>
     </main>
+
+    {profileOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}><section className="modal profile-modal"><button className="modal-close" onClick={()=>setProfileOpen(false)}><X/></button><span className="modal-mark"><UserRound/></span><span className="eyebrow">YOUR SPACE</span><h2>Make it yours.</h2><p className="modal-sub">A few details help people know who's sharing. Only add what you're comfortable with.</p><form onSubmit={saveProfile}><label>Display name<input value={profileName} onChange={e=>setProfileName(e.target.value)} maxLength={60} placeholder="Your name" required/></label><label>Username <span className="field-hint">Optional · 3–24 letters, numbers, or underscores</span><input value={profileUsername} onChange={e=>setProfileUsername(e.target.value)} maxLength={25} placeholder="yourname" autoCapitalize="none"/></label><label>Short bio <span className="field-hint">Optional · Up to 160 characters</span><textarea className="profile-bio-input" value={profileBio} onChange={e=>setProfileBio(e.target.value)} maxLength={160} placeholder="A little about you..."/></label>{profileError&&<div className="form-message">{profileError}</div>}<button className="primary-button full" disabled={profileSaving}>{profileSaving?'Saving...':'Save profile'} <Check size={16}/></button></form><div className="profile-privacy"><Lock size={13}/> Your email is never shown on your public profile.</div></section></div>}
 
     {authOpen && <div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAuthOpen(false)}}><section className="modal auth-modal"><button className="modal-close" onClick={()=>setAuthOpen(false)}><X/></button><span className="modal-mark"><Sparkles/></span><span className="eyebrow">WELCOME TO LIFE MOMENTS</span><h2>{authMode==='signup'?'Come as you are.':'Good to see you again.'}</h2><p className="modal-sub">{authMode==='signup'?'A place for your real life, not just the highlight reel.':'Pick up where you left off.'}</p><button type="button" className="google-auth-button" onClick={signInWithGoogle} disabled={authBusy}><b className="google-g">G</b> Continue with Google</button><div className="auth-divider"><span>or continue with email</span></div><form onSubmit={submitAuth}>{authMode==='signup'&&<label>Your name<input value={authName} onChange={e=>setAuthName(e.target.value)} placeholder="How should we call you?" maxLength={60}/></label>}<label>Email address<input type="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={6} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 6 characters"/></label>{authMessage&&<div className="form-message">{authMessage}</div>}<button className="primary-button full" disabled={authBusy}>{authBusy?'Please wait...':authMode==='signup'?'Create your account':'Log in'} <ArrowUpRight size={16}/></button></form><div className="auth-switch">{authMode==='signup'?'Already have an account?':'New here?'} <button onClick={()=>{setAuthMode(authMode==='signup'?'signin':'signup');setAuthMessage('')}}>{authMode==='signup'?'Log in':'Create an account'}</button></div><div className="privacy-line"><Lock size={13}/> Your account and private moments stay yours.</div></section></div>}
 
