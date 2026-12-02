@@ -295,7 +295,7 @@ function AdminDashboard({session,sessionReady,onBack}:{session:any;sessionReady:
     setLoading(true); setError('')
     try {
       const count = async (table:string, configure?:(q:any)=>any) => {
-        let q = supabase.from(table).select('id',{count:'exact',head:true})
+        let q = supabase.from(table).select('*',{count:'exact',head:true})
         if (configure) q = configure(q)
         const {count,error} = await q
         if (error) throw error
