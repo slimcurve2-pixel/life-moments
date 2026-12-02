@@ -76,6 +76,17 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    const visitKey = 'life-moments-visit-recorded'
+    if (sessionStorage.getItem(visitKey)) return
+    sessionStorage.setItem(visitKey, '1')
+    fetch('/api/track-visit').then(response => response.ok ? response.json() : null).then(result => {
+      if (!result) return
+      const referrer = document.referrer ? (() => { try { return new URL(document.referrer).hostname } catch { return '' } })() : ''
+      return supabase.from('website_visits').insert({country_code:result.countryCode || null,referrer:referrer || null,page_path:window.location.pathname})
+    }).catch(() => {})
+  }, [])
+
+  useEffect(() => {
     if (!sessionReady) return
     if (session?.user) loadProfile(session.user.id)
     else setProfile(null)
@@ -286,6 +297,9 @@ export default function App() {
 function AdminDashboard({session,sessionReady,onBack}:{session:any;sessionReady:boolean;onBack:()=>void}) {
   const [stats,setStats] = useState<{members:number;moments:number;publicMoments:number;privateMoments:number;comments:number;reports:number;blocks:number;support:number}|null>(null)
   const [days,setDays] = useState<{label:string;count:number}[]>([])
+  const [countries,setCountries] = useState<{label:string;count:number}[]>([])
+  const [sources,setSources] = useState<{label:string;count:number}[]>([])
+  const [visitTotal,setVisitTotal] = useState(0)
   const [loading,setLoading] = useState(false)
   const [error,setError] = useState('')
   const isAdmin = session?.user?.app_metadata?.role === 'admin'
@@ -315,6 +329,21 @@ function AdminDashboard({session,sessionReady,onBack}:{session:any;sessionReady:
         return {label:day.toLocaleDateString(undefined,{weekday:'short'}),count:n}
       }))
       setDays(chartDays)
+      const since = new Date(); since.setDate(since.getDate()-30)
+      const {data:visitRows,error:visitError} = await supabase.from('website_visits').select('country_code,referrer').gte('created_at',since.toISOString()).limit(5000)
+      if (visitError) throw visitError
+      const countryCounts = new Map<string,number>()
+      const sourceCounts = new Map<string,number>()
+      ;(visitRows || []).forEach((visit:any) => {
+        const code = visit.country_code || 'Unknown'
+        countryCounts.set(code,(countryCounts.get(code)||0)+1)
+        const source = visit.referrer || 'Direct / no referrer'
+        sourceCounts.set(source,(sourceCounts.get(source)||0)+1)
+      })
+      const displayNames = new Intl.DisplayNames(['en'],{type:'region'})
+      setCountries([...countryCounts.entries()].map(([code,count])=>({label:code==='Unknown'?'Unknown':(displayNames.of(code)||code),count})).sort((a,b)=>b.count-a.count).slice(0,10))
+      setSources([...sourceCounts.entries()].map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count).slice(0,10))
+      setVisitTotal((visitRows || []).length)
     } catch (e:any) { setError(e.message || 'Could not load dashboard statistics.') }
     finally { setLoading(false) }
   }
@@ -342,6 +371,7 @@ function AdminDashboard({session,sessionReady,onBack}:{session:any;sessionReady:
       <div className="admin-heading"><div><span className="eyebrow">PRIVATE ADMIN AREA</span><h1>Dashboard</h1><p>Platform overview and community activity.</p></div><button className="admin-refresh" onClick={loadStats} disabled={loading}><RefreshCw size={15}/> {loading?'Refreshing…':'Refresh stats'}</button></div>
       {error&&<div className="admin-error">{error}</div>}
       <div className="admin-stat-grid">{cards.map(card=><article className="admin-stat" key={card.label}><span className="admin-stat-icon">{card.icon}</span><span className="admin-stat-label">{card.label}</span><strong>{card.value===undefined?'—':card.value.toLocaleString()}</strong></article>)}</div>
+      <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Website visitors</h2><p>Estimated visitor countries and referral sources over the last 30 days. {visitTotal.toLocaleString()} visits recorded.</p></div><Globe2 size={20}/></div><div className="admin-traffic-grid"><div><h3>Top countries</h3>{countries.length ? countries.map(item=><div className="admin-traffic-row" key={item.label}><span>{item.label}</span><strong>{item.count}</strong></div>) : <p className="admin-empty">No visits recorded yet.</p>}</div><div><h3>Traffic sources</h3>{sources.length ? sources.map(item=><div className="admin-traffic-row" key={item.label}><span>{item.label}</span><strong>{item.count}</strong></div>) : <p className="admin-empty">No sources recorded yet.</p>}</div></div></section>
       <section className="admin-panel"><div className="admin-panel-heading"><div><h2>Moments activity</h2><p>New moments published over the last 7 days.</p></div><BarChart3 size={20}/></div><div className="admin-bars">{days.map(day=><div className="admin-bar-item" key={day.label}><strong>{day.count}</strong><div className="admin-bar-track"><span style={{height:(day.count/maxDay*100)+'%'}}/></div><small>{day.label}</small></div>)}</div></section>
       <p className="admin-security-note"><Shield size={14}/> Administrator access is restricted to the authorized account. Statistics are read directly from Supabase.</p>
     </section>
