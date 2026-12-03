@@ -273,3 +273,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .public-profile-heading h2{font-size:19px}
  .public-profile-heading>span{font-size:10px}
 }
+
+.person-link{display:flex;align-items:flex-start;gap:10px;min-width:0;color:inherit;text-decoration:none;border-radius:10px}.person-link:hover .person-meta b{text-decoration:underline;text-decoration-color:#9ab19c;text-underline-offset:3px}.person-link:focus-visible{outline:2px solid rgba(90,128,94,.25);outline-offset:3px}
