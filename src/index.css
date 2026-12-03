@@ -231,3 +231,45 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .person-bio{display:block;max-width:390px;margin-top:3px;font-size:12px;line-height:1.45;color:#718176;overflow-wrap:anywhere}
 .person-meta{min-width:0}
 @media(max-width:720px){.person-bio{font-size:11px;max-width:250px}}
+
+
+/* Public member profile page */
+.public-profile-page{min-height:100vh;background:#f7f7f2;color:var(--ink)}
+.public-profile-top{height:72px;background:rgba(255,254,250,.96);border-bottom:1px solid #e7e9e1;display:flex;align-items:center;justify-content:space-between;padding:0 max(18px,calc((100vw - 1060px)/2))}
+.profile-home-link{display:inline-flex;align-items:center;gap:7px;color:#55705d;text-decoration:none;font-size:12px;font-weight:700;padding:9px 13px;border:1px solid #e2e8df;border-radius:22px;background:#fffefa}
+.profile-home-link:hover{background:#f0f5ee}
+.public-profile-main{max-width:920px;margin:0 auto;padding:48px 20px 70px}
+.public-profile-card{display:grid;grid-template-columns:auto 1fr auto;gap:24px;align-items:center;background:linear-gradient(135deg,#edf3ea,#fffefa);border:1px solid #e0e8dd;border-radius:20px;padding:30px;box-shadow:0 10px 32px rgba(39,58,45,.05)}
+.public-profile-avatar{width:92px;height:92px;border-radius:50%;background:#dfe9df;color:#46644e;display:grid;place-items:center;font:700 28px Manrope;overflow:hidden}
+.public-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.public-profile-copy h1{font:750 31px Manrope;margin:6px 0 2px;color:#2d4337;letter-spacing:-1px}
+.public-profile-username{font-size:13px;color:#718078;margin-bottom:9px}
+.public-profile-copy p{max-width:560px;font-size:14px;line-height:1.75;color:#617168;margin:0}
+.profile-share-note{display:flex;align-items:center;gap:7px;color:#728178;font-size:11px;white-space:nowrap}
+.public-profile-feed{margin-top:32px}
+.public-profile-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:16px}
+.public-profile-heading h2{font:750 23px Manrope;color:#30453a;margin:6px 0 0;letter-spacing:-.5px}
+.public-profile-heading>span{font-size:11px;color:#87928a}
+.profile-moment{margin-bottom:14px}
+.profile-public-label{display:flex;align-items:center;gap:5px;color:#718078;font-size:11px}
+.profile-empty,.profile-not-found,.profile-loading{background:#fffefa;border:1px solid #e6e9e2;border-radius:18px;text-align:center}
+.profile-empty{padding:50px 20px;color:#748279}
+.profile-empty h3{font:700 18px Manrope;color:#40564a;margin:12px 0 6px}
+.profile-empty p{font-size:12px;margin:0}
+.profile-not-found{max-width:520px;margin:12vh auto;padding:42px 25px}
+.profile-not-found h1{font:750 25px Manrope;color:#30453a;margin:14px 0 7px}
+.profile-not-found p{font-size:13px;color:#718078;line-height:1.7;margin:0 0 22px}
+.profile-not-found .primary-button{display:inline-flex;text-decoration:none}
+.profile-loading{max-width:400px;margin:15vh auto;padding:25px;color:#718078;font-size:13px}
+@media(max-width:700px){
+ .public-profile-top{height:62px;padding:0 14px}
+ .profile-home-link{font-size:10px;padding:8px 10px}
+ .public-profile-main{padding:25px 14px 50px}
+ .public-profile-card{grid-template-columns:auto 1fr;gap:16px;padding:20px}
+ .public-profile-avatar{width:66px;height:66px;font-size:21px}
+ .public-profile-copy h1{font-size:24px}
+ .public-profile-copy p{font-size:12px}
+ .profile-share-note{grid-column:1/-1;padding-top:12px;border-top:1px solid #e6ece4}
+ .public-profile-heading h2{font-size:19px}
+ .public-profile-heading>span{font-size:10px}
+}
