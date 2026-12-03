@@ -492,6 +492,7 @@ function PublicProfilePage() {
             <h1>{person.display_name}</h1>
             {person.username && <div className="public-profile-username">@{person.username}</div>}
             {person.bio && <p>{person.bio}</p>}
+            <div className="profile-mini-stats"><span><strong>{moments.length}</strong> public {moments.length===1?'moment':'moments'}</span><span>•</span><span>No likes. No followers.</span></div>
           </div>
           <div className="profile-share-actions"><div className="profile-share-note"><Shield size={16}/><span>Public moments only</span></div><button className="profile-share-button" onClick={shareProfile}><Share2 size={15}/> Share profile</button></div>
         </section>
