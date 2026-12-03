@@ -279,6 +279,7 @@ export default function App() {
   async function signOut() { await supabase.auth.signOut(); setMobileMenu(false); setActiveMomentMenu(null) }
 
   if (window.location.pathname === '/admin') return <AdminDashboard session={session} sessionReady={sessionReady} onBack={()=>{window.location.href='/'}} />
+  if (window.location.pathname.startsWith('/profile/')) return <PublicProfilePage />
 
   return <div className="app-shell">
     <header className="topbar">
@@ -424,4 +425,71 @@ function MomentImage({path}:{path:string}) {
   const [url,setUrl] = useState('')
   useEffect(()=>{let alive=true;supabase.storage.from('moment-media').createSignedUrl(path,3600).then(({data})=>{if(alive&&data?.signedUrl)setUrl(data.signedUrl)});return()=>{alive=false}},[path])
   return url ? <img className="moment-image" src={url} alt="Shared moment"/> : null
+}
+
+
+function PublicProfilePage() {
+  const username = decodeURIComponent(window.location.pathname.split('/profile/')[1] || '').replace(/^@/,'').toLowerCase()
+  const [person,setPerson] = useState<Profile|null>(null)
+  const [moments,setMoments] = useState<Moment[]>([])
+  const [loading,setLoading] = useState(true)
+  const [error,setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    async function load() {
+      setLoading(true); setError('')
+      const {data:profileData,error:profileError} = await supabase
+        .from('profiles').select('id,display_name,username,bio,avatar_url').eq('username',username).maybeSingle()
+      if (profileError || !profileData) {
+        if (alive) { setError('This profile could not be found.'); setLoading(false) }
+        return
+      }
+      const {data:momentData,error:momentError} = await supabase
+        .from('moments').select('*').eq('author_id',profileData.id).eq('visibility','public')
+        .order('created_at',{ascending:false}).limit(30)
+      if (alive) {
+        setPerson(profileData as Profile)
+        setMoments((momentData || []).map((m:any)=>({...m,profile:profileData})))
+        if (momentError) setError(momentError.message)
+        setLoading(false)
+      }
+    }
+    if (username) load()
+    else { setError('This profile could not be found.'); setLoading(false) }
+    return () => { alive=false }
+  },[username])
+
+  return <div className="public-profile-page">
+    <header className="public-profile-top">
+      <a className="brand" href="/" aria-label="Life Moments home"><span className="brand-mark"><Sparkles size={19}/></span><span>life<span className="brand-light">moments</span></span></a>
+      <a className="profile-home-link" href="/"><ArrowLeft size={15}/> Back to Life Moments</a>
+    </header>
+    <main className="public-profile-main">
+      {loading ? <div className="profile-loading">Loading profile…</div> :
+      error || !person ? <section className="profile-not-found"><span className="modal-mark"><UserRound/></span><h1>Profile not found</h1><p>{error || 'This profile is no longer available.'}</p><a className="primary-button" href="/">Return to Life Moments <ArrowUpRight size={15}/></a></section> :
+      <>
+        <section className="public-profile-card">
+          <div className="public-profile-avatar">{person.avatar_url?<img src={person.avatar_url} alt=""/>:initials(person.display_name)}</div>
+          <div className="public-profile-copy">
+            <span className="eyebrow">LIFE MOMENTS MEMBER</span>
+            <h1>{person.display_name}</h1>
+            {person.username && <div className="public-profile-username">@{person.username}</div>}
+            {person.bio && <p>{person.bio}</p>}
+          </div>
+          <div className="profile-share-note"><Shield size={16}/><span>Public moments only</span></div>
+        </section>
+        <section className="public-profile-feed">
+          <div className="public-profile-heading"><div><span className="eyebrow">THEIR MOMENTS</span><h2>Stories shared publicly</h2></div><span>{moments.length} {moments.length===1?'moment':'moments'}</span></div>
+          {moments.length===0 ? <div className="profile-empty"><Sparkles size={22}/><h3>A quiet space for now.</h3><p>This member hasn't shared any public moments yet.</p></div> :
+          moments.map(moment=><article className="moment-card profile-moment" key={moment.id}>
+            <div className="moment-top"><div className="person-avatar">{person.avatar_url?<img src={person.avatar_url} alt=""/>:initials(person.display_name)}</div><div className="person-meta"><b>{person.display_name}</b><span>{person.username?'@'+person.username+' · ':''}{timeAgo(moment.created_at)}</span></div><span className="moment-topic">{moment.topic}</span></div>
+            <p className="moment-body">{moment.body}</p>
+            {moment.media_path && <MomentImage path={moment.media_path}/>}
+            <div className="moment-bottom"><span className="profile-public-label"><Globe2 size={13}/> Public moment</span></div>
+          </article>)}
+        </section>
+      </>}
+    </main>
+  </div>
 }
