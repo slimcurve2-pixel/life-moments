@@ -460,6 +460,22 @@ function PublicProfilePage() {
     return () => { alive=false }
   },[username])
 
+  async function shareProfile() {
+    const url = window.location.href
+    const text = person ? `Check out ${person.display_name}'s public profile on Life Moments.` : 'Check out this Life Moments profile.'
+    try {
+      if (navigator.share) {
+        await navigator.share({title:'Life Moments profile',text,url})
+      } else {
+        await navigator.clipboard.writeText(url)
+        setError('')
+        window.alert('Profile link copied. You can paste it anywhere.')
+      }
+    } catch {
+      // Share sheet dismissed or unavailable.
+    }
+  }
+
   return <div className="public-profile-page">
     <header className="public-profile-top">
       <a className="brand" href="/" aria-label="Life Moments home"><span className="brand-mark"><Sparkles size={19}/></span><span>life<span className="brand-light">moments</span></span></a>
@@ -477,7 +493,7 @@ function PublicProfilePage() {
             {person.username && <div className="public-profile-username">@{person.username}</div>}
             {person.bio && <p>{person.bio}</p>}
           </div>
-          <div className="profile-share-note"><Shield size={16}/><span>Public moments only</span></div>
+          <div className="profile-share-actions"><div className="profile-share-note"><Shield size={16}/><span>Public moments only</span></div><button className="profile-share-button" onClick={shareProfile}><Share2 size={15}/> Share profile</button></div>
         </section>
         <section className="public-profile-feed">
           <div className="public-profile-heading"><div><span className="eyebrow">THEIR MOMENTS</span><h2>Stories shared publicly</h2></div><span>{moments.length} {moments.length===1?'moment':'moments'}</span></div>
