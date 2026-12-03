@@ -222,7 +222,7 @@ export default function App() {
   }
 
   function shareMoment(moment: Moment) {
-    const url = `${location.origin}/moment/${moment.id}`
+    const url = `${location.origin}/?moment=${encodeURIComponent(moment.id)}`
     const author = moment.profile?.display_name ? ` from ${moment.profile.display_name}` : ''
     const excerpt = moment.body.replace(/\s+/g,' ').trim().slice(0,180)
     const text = `A moment${author} on Life Moments: ${excerpt}`
