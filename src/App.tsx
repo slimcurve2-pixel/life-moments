@@ -223,7 +223,10 @@ export default function App() {
 
   function shareMoment(moment: Moment) {
     const url = `${location.origin}/moment/${moment.id}`
-    setShareTarget({url,text:moment.body.slice(0,240)})
+    const author = moment.profile?.display_name ? ` from ${moment.profile.display_name}` : ''
+    const excerpt = moment.body.replace(/\\s+/g,' ').trim().slice(0,180)
+    const text = `A moment${author} on Life Moments: ${excerpt}`
+    setShareTarget({url,text})
   }
 
   async function shareTo(destination: string) {
